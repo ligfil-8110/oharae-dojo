@@ -19,7 +19,7 @@ import type {
   Section,
   WritingMode,
 } from '../types.ts';
-import { DayMythSvg } from './DayMythSvg.tsx';
+import { CinematicScene } from './CinematicScene.tsx';
 import { RubyText } from './RubyText.tsx';
 
 interface ReadViewProps {
@@ -273,7 +273,7 @@ export function ReadView({
               <article key={sec.id} className="card">
                 {showDayBanner && (
                   <div className="myth-card-banner">
-                    <DayMythSvg day={sec.recommendedDay} compact />
+                    <CinematicScene day={sec.recommendedDay} compact />
                   </div>
                 )}
                 <div

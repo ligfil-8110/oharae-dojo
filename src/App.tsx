@@ -142,6 +142,8 @@ export function App() {
             examDate={store.settings.examDate}
             daysUntilExam={daysUntilExam}
             currentRecommendedDay={currentRecommendedDay}
+            rubyMode={store.settings.rubyMode}
+            realAudio={realAudio}
             stats={stats}
             onUpdateExamDate={(examDate) => updateSettings({ examDate })}
             onToggleDayCompleted={toggleDayCompleted}

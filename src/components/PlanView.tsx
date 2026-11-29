@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { SEVEN_DAY_PLAN } from '../data/oharaeData.ts';
+import { AUDIO_MARKERS } from '../data/audioTimestamps.ts';
 import type { AppTab, Phrase, PhraseProgress, RubyMode, Section } from '../types.ts';
 import { getPhrasePlainText } from '../utils/rubyParser.ts';
 import { CinematicScene } from './CinematicScene.tsx';
@@ -134,7 +135,7 @@ export function PlanView({
     effectiveCutIndex + 1 < allMovieCuts.length ? allMovieCuts[effectiveCutIndex + 1] : null;
 
   const isOutroDay7 =
-    movieSyncMode && realAudio.hasStarted && realAudio.currentTime >= 342.2;
+    movieSyncMode && realAudio.hasStarted && realAudio.currentTime >= AUDIO_MARKERS.chantEnd;
 
   const effectiveTheaterDay = isOutroDay7
     ? 7

@@ -7,8 +7,8 @@ export const AUDIO_MARKERS = {
   drumStart: 0,
   chantStart: 31.8,
   zenEnd: 174.2,
-  kouStart: 175.0,
-  chantEnd: 342.0,
+  kouStart: 175.4,
+  chantEnd: 336.5,
   clapStart: 355.0,
   duration: 377.57,
 } as const;
@@ -19,36 +19,36 @@ export interface PhraseAudioRange {
 }
 
 export const PHRASE_AUDIO_TIMESTAMPS: Record<string, PhraseAudioRange> = {
-  's1-1': { start: 31.8, end: 42.9 },
-  's1-2': { start: 43.2, end: 52.3 },
-  's1-3': { start: 52.5, end: 65.6 },
-  's2-1': { start: 65.5, end: 78.7 },
-  's2-2': { start: 78.9, end: 85.7 },
-  's2-3': { start: 86.0, end: 96.8 },
-  's3-1': { start: 96.8, end: 107.8 },
-  's3-2': { start: 107.6, end: 118.3 },
-  's3-3': { start: 118.5, end: 128.9 },
-  's4-1': { start: 128.8, end: 137.0 },
-  's4-2': { start: 137.3, end: 142.0 },
-  's4-3': { start: 142.2, end: 147.5 },
-  's5-1': { start: 147.6, end: 150.6 },
-  's5-2': { start: 150.7, end: 161.2 },
-  's5-3': { start: 161.1, end: 169.4 },
-  's5-4': { start: 169.3, end: 174.2 },
-  's6-1': { start: 175.0, end: 189.0 },
-  's6-2': { start: 189.3, end: 203.3 },
-  's7-1': { start: 203.5, end: 209.2 },
-  's7-2': { start: 209.7, end: 216.2 },
-  's7-3': { start: 217.1, end: 226.1 },
-  's7-4': { start: 226.6, end: 237.8 },
-  's7-5': { start: 238.2, end: 247.0 },
-  's7-6': { start: 247.4, end: 254.1 },
-  's8-1': { start: 254.6, end: 277.4 },
-  's8-2': { start: 277.3, end: 296.1 },
-  's9-1': { start: 296.0, end: 312.8 },
-  's9-2': { start: 312.6, end: 325.0 },
-  's10-m1': { start: 324.8, end: 328.7 },
-  's10-m2': { start: 328.9, end: 342.0 },
+  's1-1': { start: 31.8, end: 43.0 },
+  's1-2': { start: 43.2, end: 52.4 },
+  's1-3': { start: 52.6, end: 65.6 },
+  's2-1': { start: 65.7, end: 78.8 },
+  's2-2': { start: 79.0, end: 85.8 },
+  's2-3': { start: 86.0, end: 97.2 },
+  's3-1': { start: 97.4, end: 107.7 },
+  's3-2': { start: 107.8, end: 118.4 },
+  's3-3': { start: 118.6, end: 128.7 },
+  's4-1': { start: 128.8, end: 137.1 },
+  's4-2': { start: 137.4, end: 142.1 },
+  's4-3': { start: 142.3, end: 147.5 },
+  's5-1': { start: 147.7, end: 150.5 },
+  's5-2': { start: 150.7, end: 160.8 },
+  's5-3': { start: 161.0, end: 169.0 },
+  's5-4': { start: 169.1, end: 174.2 },
+  's6-1': { start: 175.4, end: 189.2 },
+  's6-2': { start: 189.4, end: 203.4 },
+  's7-1': { start: 203.7, end: 209.5 },
+  's7-2': { start: 209.9, end: 216.9 },
+  's7-3': { start: 217.2, end: 226.3 },
+  's7-4': { start: 226.7, end: 238.0 },
+  's7-5': { start: 238.3, end: 247.3 },
+  's7-6': { start: 247.5, end: 253.8 },
+  's8-1': { start: 254.6, end: 270.6 },
+  's8-2': { start: 270.5, end: 286.1 },
+  's9-1': { start: 286.1, end: 298.0 },
+  's9-2': { start: 297.9, end: 309.9 },
+  's10-m1': { start: 309.8, end: 317.0 },
+  's10-m2': { start: 317.3, end: 336.5 },
 };
 
 export function getEffectiveTimestamps(
@@ -93,8 +93,11 @@ export function findPhraseIdAtTime(
   const ordered = Object.entries(timestamps).sort((a, b) => a[1].start - b[1].start);
   for (let i = 0; i < ordered.length; i++) {
     const [id, range] = ordered[i];
-    const nextStart = i + 1 < ordered.length ? ordered[i + 1][1].start : range.end;
-    if (timeSec >= range.start && timeSec < Math.max(range.end, nextStart)) {
+    if (i < ordered.length - 1) {
+      if (timeSec >= range.start && timeSec < ordered[i + 1][1].start) {
+        return id;
+      }
+    } else if (timeSec >= range.start && timeSec <= range.end) {
       return id;
     }
   }

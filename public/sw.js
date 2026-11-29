@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oharae-dojo-v4';
+const CACHE_NAME = 'oharae-dojo-v5';
 const PRECACHE_URLS = [
   './',
   './index.html',

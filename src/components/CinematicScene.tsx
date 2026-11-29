@@ -6,6 +6,10 @@ import { RubyText } from './RubyText.tsx';
 
 interface CinematicSceneProps {
   day: number;
+  phraseId?: string | null;
+  nextPhraseId?: string | null;
+  cutIndex?: number;
+  totalCuts?: number;
   compact?: boolean;
   letterbox?: boolean;
   isPlaying?: boolean;
@@ -13,6 +17,16 @@ interface CinematicSceneProps {
   rubyMode?: RubyMode;
   onOpenFullscreen?: () => void;
 }
+
+type VfxKind =
+  | 'miasma'
+  | 'soundwaves'
+  | 'mist'
+  | 'wind'
+  | 'water'
+  | 'dissolve'
+  | 'sparks'
+  | 'celestial';
 
 interface Particle {
   x: number;
@@ -22,56 +36,80 @@ interface Particle {
   size: number;
   alpha: number;
   phase: number;
-  kind: 'gold' | 'mist' | 'water' | 'miasma' | 'wind';
+  kind: 'gold' | 'mist' | 'water' | 'miasma' | 'wind' | 'ember';
 }
 
-function createParticles(day: number, w: number, h: number): Particle[] {
-  const count = day === 7 ? 70 : day === 4 || day === 5 ? 55 : 45;
+export function getVfxKindForPhrase(phraseId: string | null | undefined, day: number): VfxKind {
+  if (phraseId) {
+    if (phraseId === 's4-2' || phraseId === 's4-3') return 'miasma';
+    if (phraseId.startsWith('s5-')) return 'soundwaves';
+    if (phraseId === 's6-2' || phraseId === 's7-3') return 'mist';
+    if (phraseId === 's7-2' || phraseId === 's9-1') return 'wind';
+    if (phraseId === 's7-4' || phraseId === 's8-1' || phraseId === 's8-2') return 'water';
+    if (phraseId === 's9-2' || phraseId === 's10-m1') return 'dissolve';
+    if (phraseId === 's2-1' || phraseId === 's2-2' || phraseId === 's7-5' || phraseId === 's7-6') {
+      return 'sparks';
+    }
+    return 'celestial';
+  }
+  if (day === 2) return 'miasma';
+  if (day === 3) return 'soundwaves';
+  if (day === 4) return 'water';
+  if (day === 5) return 'wind';
+  return 'celestial';
+}
+
+function getCameraIndex(phraseId: string | null | undefined, cutIndex: number | undefined, day: number): number {
+  if (typeof cutIndex === 'number' && cutIndex > 0) {
+    return ((cutIndex - 1) % 7) + 1;
+  }
+  if (phraseId) {
+    let hash = 0;
+    for (let i = 0; i < phraseId.length; i++) hash += phraseId.charCodeAt(i);
+    return (hash % 7) + 1;
+  }
+  return day >= 1 && day <= 7 ? day : 1;
+}
+
+function createParticles(vfx: VfxKind, w: number, h: number): Particle[] {
+  const count = vfx === 'celestial' || vfx === 'sparks' ? 60 : 52;
   const list: Particle[] = [];
   for (let i = 0; i < count; i++) {
     let kind: Particle['kind'] = 'gold';
     let vx = (Math.random() - 0.5) * 0.25;
-    let vy = -(0.25 + Math.random() * 0.55);
+    let vy = -(0.28 + Math.random() * 0.55);
     let size = 1.4 + Math.random() * 2.8;
     let x = Math.random() * w;
     let y = Math.random() * h;
 
-    if (day === 2 && i % 3 === 0) {
-      kind = 'miasma';
-      x = w * (0.62 + Math.random() * 0.36);
-      y = h * (0.35 + Math.random() * 0.62);
-      vx = -0.15 + (Math.random() - 0.5) * 0.2;
-      vy = -(0.3 + Math.random() * 0.4);
-      size = 6 + Math.random() * 14;
-    } else if (day === 3 && i % 2 === 0) {
-      kind = 'mist';
-      x = w * (0.55 + Math.random() * 0.45);
-      y = h * (0.35 + Math.random() * 0.5);
-      vx = 0.2 + Math.random() * 0.35;
-      vy = (Math.random() - 0.5) * 0.12;
-      size = 10 + Math.random() * 18;
-    } else if (day === 4) {
-      kind = i % 3 === 0 ? 'gold' : 'water';
-      if (i % 2 === 0) {
-        // Waterfall droplets left side
-        x = w * (0.08 + Math.random() * 0.35);
-        y = Math.random() * h;
-        vx = 0.45 + Math.random() * 0.6;
-        vy = 0.75 + Math.random() * 1.1;
-      } else {
-        // Whirlpool orbiting right side
-        x = w * (0.52 + Math.random() * 0.42);
-        y = h * (0.35 + Math.random() * 0.55);
-        vx = (Math.random() - 0.5) * 0.7;
-        vy = (Math.random() - 0.5) * 0.35;
-      }
-    } else if (day === 5) {
-      kind = i < count * 0.65 ? 'wind' : 'gold';
+    if (vfx === 'miasma') {
+      kind = i % 4 === 0 ? 'ember' : 'miasma';
+      x = w * (0.2 + Math.random() * 0.75);
+      y = h * (0.3 + Math.random() * 0.68);
+      vx = (Math.random() - 0.5) * 0.28;
+      vy = -(0.3 + Math.random() * 0.45);
+      size = kind === 'miasma' ? 10 + Math.random() * 18 : 1.8 + Math.random() * 2.2;
+    } else if (vfx === 'mist') {
+      kind = i % 3 === 0 ? 'gold' : 'mist';
+      vx = 0.28 + Math.random() * 0.4;
+      vy = (Math.random() - 0.5) * 0.14;
+      size = kind === 'mist' ? 14 + Math.random() * 24 : 1.5 + Math.random() * 2;
+    } else if (vfx === 'water') {
+      kind = i % 4 === 0 ? 'gold' : 'water';
+      vx = 0.35 + Math.random() * 0.65;
+      vy = 0.65 + Math.random() * 1.1;
+      size = 1.4 + Math.random() * 2.6;
+    } else if (vfx === 'wind') {
+      kind = i < count * 0.7 ? 'wind' : 'gold';
       if (kind === 'wind') {
-        vx = 2.2 + Math.random() * 2.4;
-        vy = 0.25 + (Math.random() - 0.5) * 0.45;
-        size = 16 + Math.random() * 28;
+        vx = 2.4 + Math.random() * 2.5;
+        vy = 0.2 + (Math.random() - 0.5) * 0.5;
+        size = 18 + Math.random() * 32;
       }
+    } else if (vfx === 'dissolve') {
+      kind = i % 3 === 0 ? 'ember' : 'gold';
+      vx = (Math.random() - 0.5) * 0.35;
+      vy = -(0.4 + Math.random() * 0.7);
     }
 
     list.push({
@@ -80,7 +118,7 @@ function createParticles(day: number, w: number, h: number): Particle[] {
       vx,
       vy,
       size,
-      alpha: 0.25 + Math.random() * 0.65,
+      alpha: 0.28 + Math.random() * 0.65,
       phase: Math.random() * Math.PI * 2,
       kind,
     });
@@ -88,8 +126,17 @@ function createParticles(day: number, w: number, h: number): Particle[] {
   return list;
 }
 
+interface LayerState {
+  src: string;
+  camIdx: number;
+}
+
 export function CinematicScene({
   day,
+  phraseId = null,
+  nextPhraseId = null,
+  cutIndex,
+  totalCuts,
   compact = false,
   letterbox = false,
   isPlaying = false,
@@ -99,15 +146,46 @@ export function CinematicScene({
 }: CinematicSceneProps) {
   const safeDay = day >= 1 && day <= 7 ? day : 1;
   const meta = DAY_MYTH_META[safeDay] ?? DAY_MYTH_META[1];
-  const [imgError, setImgError] = useState(false);
+  const desiredSrc = phraseId
+    ? `./scenes/phrases/${phraseId}.jpg`
+    : `./scenes/day${safeDay}.jpg`;
+  const desiredCam = getCameraIndex(phraseId, cutIndex, safeDay);
+
+  const [activeLayer, setActiveLayer] = useState<LayerState>({
+    src: desiredSrc,
+    camIdx: desiredCam,
+  });
+  const [prevLayer, setPrevLayer] = useState<LayerState | null>(null);
+  const [fallbackSvg, setFallbackSvg] = useState(false);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  // Double-buffered zero-flicker crossfade when scene changes
   useEffect(() => {
-    setImgError(false);
-  }, [safeDay]);
+    setFallbackSvg(false);
+    setActiveLayer((current) => {
+      if (current.src === desiredSrc) return current;
+      setPrevLayer(current);
+      return { src: desiredSrc, camIdx: desiredCam };
+    });
+
+    const timer = window.setTimeout(() => {
+      setPrevLayer(null);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [desiredSrc, desiredCam]);
+
+  // Preload next phrase cut smoothly
+  useEffect(() => {
+    if (!nextPhraseId) return;
+    const pre = new Image();
+    pre.src = `./scenes/phrases/${nextPhraseId}.jpg`;
+  }, [nextPhraseId]);
+
+  const vfxKind = getVfxKindForPhrase(phraseId, safeDay);
 
   useEffect(() => {
-    if (compact || imgError) return;
+    if (compact || fallbackSvg) return;
     if (
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -122,7 +200,7 @@ export function CinematicScene({
 
     const w = canvas.width;
     const h = canvas.height;
-    const particles = createParticles(safeDay, w, h);
+    const particles = createParticles(vfxKind, w, h);
     let rafId = 0;
     let tick = 0;
 
@@ -130,37 +208,34 @@ export function CinematicScene({
       tick += 0.016;
       ctx.clearRect(0, 0, w, h);
 
-      // Subtle volumetric god-rays for celestial scenes (Day 1, 3, 7)
-      if (safeDay === 1 || safeDay === 3 || safeDay === 7) {
-        const rayAlpha = 0.045 + 0.025 * Math.sin(tick * 1.1);
+      if (vfxKind === 'celestial' || vfxKind === 'sparks') {
+        const rayAlpha = 0.04 + 0.025 * Math.sin(tick * 1.1);
         const grad = ctx.createLinearGradient(w * 0.5, 0, w * 0.5, h);
         grad.addColorStop(0, `rgba(255, 240, 185, ${rayAlpha * 1.8})`);
         grad.addColorStop(1, 'rgba(255, 220, 140, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.moveTo(w * 0.36 + Math.sin(tick * 0.4) * 14, 0);
-        ctx.lineTo(w * 0.64 + Math.sin(tick * 0.4) * 14, 0);
-        ctx.lineTo(w * 0.82, h);
-        ctx.lineTo(w * 0.18, h);
+        ctx.moveTo(w * 0.35 + Math.sin(tick * 0.4) * 16, 0);
+        ctx.lineTo(w * 0.65 + Math.sin(tick * 0.4) * 16, 0);
+        ctx.lineTo(w * 0.84, h);
+        ctx.lineTo(w * 0.16, h);
         ctx.closePath();
         ctx.fill();
       }
 
-      // Day 3 expanding soundwave halos from lower-left altar
-      if (safeDay === 3) {
+      if (vfxKind === 'soundwaves') {
         for (let rIdx = 0; rIdx < 3; rIdx++) {
-          const prog = ((tick * 0.28 + rIdx / 3) % 1);
-          const rad = 25 + prog * 185;
-          ctx.strokeStyle = `rgba(255, 232, 145, ${(1 - prog) * 0.28})`;
+          const prog = (tick * 0.3 + rIdx / 3) % 1;
+          const rad = 28 + prog * 210;
+          ctx.strokeStyle = `rgba(255, 232, 145, ${(1 - prog) * 0.3})`;
           ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.arc(w * 0.22, h * 0.72, rad, 0, Math.PI * 2);
+          ctx.arc(w * 0.25, h * 0.68, rad, 0, Math.PI * 2);
           ctx.stroke();
         }
       }
 
-      // Day 6 flowing golden orb path highlight
-      if (safeDay === 6) {
+      if (!phraseId && safeDay === 6) {
         const t = (tick * 0.18) % 1;
         const ox = w * (0.2 + 0.6 * t);
         const oy = h * (0.14 + 0.72 * t + Math.sin(t * Math.PI * 2) * 0.06);
@@ -186,7 +261,7 @@ export function CinematicScene({
         const a = Math.max(0.05, Math.min(0.95, p.alpha * twinkle));
 
         if (p.kind === 'wind') {
-          ctx.strokeStyle = `rgba(170, 238, 255, ${a * 0.45})`;
+          ctx.strokeStyle = `rgba(175, 240, 255, ${a * 0.45})`;
           ctx.lineWidth = 1.4;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
@@ -212,6 +287,8 @@ export function CinematicScene({
           const color =
             p.kind === 'water'
               ? `rgba(175, 245, 255, ${a})`
+              : p.kind === 'ember'
+              ? `rgba(255, 130, 110, ${a * 0.85})`
               : `rgba(255, 236, 158, ${a})`;
           ctx.fillStyle = color;
           ctx.beginPath();
@@ -225,20 +302,33 @@ export function CinematicScene({
 
     rafId = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(rafId);
-  }, [compact, imgError, safeDay]);
+  }, [compact, fallbackSvg, vfxKind, phraseId, safeDay]);
 
-  if (imgError) {
+  if (fallbackSvg) {
     return <DayMythSvg day={safeDay} compact={compact} />;
   }
 
+  const hudLabel =
+    phraseId && cutIndex && totalCuts && activePhrase
+      ? `カット ${cutIndex}/${totalCuts} ・ ${activePhrase.sectionTitle}`
+      : `Day ${safeDay} ・ ${meta.motif}`;
+
   return (
     <div className={`cine-stage ${compact ? 'compact' : ''} ${letterbox ? 'letterbox' : ''}`}>
+      {prevLayer && (
+        <img
+          src={prevLayer.src}
+          alt=""
+          aria-hidden="true"
+          className={`cine-img cine-cam-${prevLayer.camIdx}`}
+        />
+      )}
       <img
-        key={safeDay}
-        src={`./scenes/day${safeDay}.jpg`}
-        alt={meta.sceneTitle}
-        className={`cine-img cine-cam-${safeDay}`}
-        onError={() => setImgError(true)}
+        key={activeLayer.src}
+        src={activeLayer.src}
+        alt={activePhrase ? activePhrase.phrase.translation : meta.sceneTitle}
+        className={`cine-img cine-cam-${activeLayer.camIdx} ${prevLayer ? 'cine-crossfade-in' : ''}`}
+        onError={() => setFallbackSvg(true)}
       />
 
       {!compact && (
@@ -260,11 +350,8 @@ export function CinematicScene({
         </>
       )}
 
-      {/* Top HUD */}
       <div className="cine-hud-top">
-        <span className="cine-chapter-pill">
-          Day {safeDay} ・ {meta.motif}
-        </span>
+        <span className="cine-chapter-pill">{hudLabel}</span>
         {!compact && onOpenFullscreen && (
           <button
             type="button"
@@ -281,7 +368,6 @@ export function CinematicScene({
         )}
       </div>
 
-      {/* Live Synchronized Cutscene Subtitles */}
       {!compact && activePhrase && (
         <div className="cine-subtitle-bar">
           <div className="cine-subtitle-section">

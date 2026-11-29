@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Film,
   Flame,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { SEVEN_DAY_PLAN } from '../data/oharaeData.ts';
 import type { AppTab, Phrase, PhraseProgress, RubyMode, Section } from '../types.ts';
+import { getPhrasePlainText } from '../utils/rubyParser.ts';
 import { CinematicScene } from './CinematicScene.tsx';
 import { DAY_MYTH_META } from './DayMythSvg.tsx';
 
@@ -56,22 +59,11 @@ interface PlanViewProps {
   onToggleDayCompleted: (day: number) => void;
   onJumpToStudy: (tab: AppTab, sectionIds?: string[], onlyWeak?: boolean) => void;
   onPlayDayAudio?: (sectionIds: string[]) => void;
+  onPlayPhrase?: (phrase: Phrase) => void;
 }
 
-function getDayForAudioTime(timeSec: number, activePhraseId: string | null): number {
-  if (activePhraseId) {
-    if (activePhraseId.startsWith('s1-') || activePhraseId.startsWith('s2-')) return 1;
-    if (activePhraseId.startsWith('s3-') || activePhraseId.startsWith('s4-')) return 2;
-    if (activePhraseId.startsWith('s5-') || activePhraseId.startsWith('s6-')) return 3;
-    if (activePhraseId.startsWith('s7-') || activePhraseId.startsWith('s8-')) return 4;
-    if (activePhraseId.startsWith('s9-') || activePhraseId.startsWith('s10-')) return 5;
-  }
-  if (timeSec >= 342) return 7;
-  if (timeSec >= 296) return 5;
-  if (timeSec >= 203.5) return 4;
-  if (timeSec >= 147.6) return 3;
-  if (timeSec >= 96.8) return 2;
-  return 1;
+function getDayForPhrase(sec: Section): number {
+  return sec.recommendedDay >= 1 && sec.recommendedDay <= 5 ? sec.recommendedDay : 1;
 }
 
 function formatClock(sec: number): string {
@@ -95,28 +87,60 @@ export function PlanView({
   onToggleDayCompleted,
   onJumpToStudy,
   onPlayDayAudio,
+  onPlayPhrase,
 }: PlanViewProps) {
   const [selectedMythDay, setSelectedMythDay] = useState<number>(currentRecommendedDay);
-  const [movieSyncMode, setMovieSyncMode] = useState<boolean>(false);
+  const [manualCutIndex, setManualCutIndex] = useState<number>(0);
+  const [movieSyncMode, setMovieSyncMode] = useState<boolean>(true);
   const [isFullscreenCinema, setIsFullscreenCinema] = useState<boolean>(false);
 
   const sectionMap = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
 
-  const activePhraseInfo = useMemo<{ sectionTitle: string; phrase: Phrase } | null>(() => {
-    if (!realAudio.activePhraseId) return null;
-    for (const sec of sections) {
-      const found = sec.phrases.find((p) => p.id === realAudio.activePhraseId);
-      if (found) {
-        return { sectionTitle: sec.title, phrase: found };
-      }
-    }
-    return null;
-  }, [sections, realAudio.activePhraseId]);
+  const allMovieCuts = useMemo(
+    () =>
+      sections.flatMap((section) =>
+        section.phrases.map((phrase) => ({
+          section,
+          phrase,
+          day: getDayForPhrase(section),
+        }))
+      ),
+    [sections]
+  );
 
-  const effectiveTheaterDay =
-    movieSyncMode && realAudio.hasStarted
-      ? getDayForAudioTime(realAudio.currentTime, realAudio.activePhraseId)
-      : selectedMythDay;
+  // Sync manualCutIndex to first phrase of selectedMythDay when user switches Day tabs
+  const selectDayInTheater = (day: number) => {
+    setMovieSyncMode(false);
+    setSelectedMythDay(day);
+    const plan = SEVEN_DAY_PLAN.find((p) => p.day === day);
+    if (plan) {
+      const idx = allMovieCuts.findIndex((c) => plan.sectionIds.includes(c.section.id));
+      if (idx !== -1) setManualCutIndex(idx);
+    }
+  };
+
+  const activeAudioCutIndex = useMemo(() => {
+    if (!realAudio.activePhraseId) return -1;
+    return allMovieCuts.findIndex((c) => c.phrase.id === realAudio.activePhraseId);
+  }, [allMovieCuts, realAudio.activePhraseId]);
+
+  const effectiveCutIndex =
+    movieSyncMode && realAudio.hasStarted && activeAudioCutIndex !== -1
+      ? activeAudioCutIndex
+      : Math.min(manualCutIndex, Math.max(0, allMovieCuts.length - 1));
+
+  const currentCut = allMovieCuts[effectiveCutIndex] ?? null;
+  const nextCut =
+    effectiveCutIndex + 1 < allMovieCuts.length ? allMovieCuts[effectiveCutIndex + 1] : null;
+
+  const isOutroDay7 =
+    movieSyncMode && realAudio.hasStarted && realAudio.currentTime >= 342.2;
+
+  const effectiveTheaterDay = isOutroDay7
+    ? 7
+    : currentCut
+    ? currentCut.day
+    : selectedMythDay;
 
   useEffect(() => {
     if (!isFullscreenCinema) return;
@@ -133,9 +157,28 @@ export function PlanView({
     SEVEN_DAY_PLAN.find((p) => p.day === effectiveTheaterDay) ?? SEVEN_DAY_PLAN[0];
   const mythMeta = DAY_MYTH_META[effectiveTheaterDay] ?? DAY_MYTH_META[1];
 
+  const dayCutsForStrip = useMemo(() => {
+    const targetIds = selectedDayPlan.sectionIds;
+    return allMovieCuts
+      .map((cut, idx) => ({ ...cut, cutIdx: idx }))
+      .filter((cut) => targetIds.includes(cut.section.id));
+  }, [allMovieCuts, selectedDayPlan]);
+
   const handleStartFullCinemaMovie = () => {
     setMovieSyncMode(true);
     realAudio.playFull(true);
+  };
+
+  const stepManualCut = (delta: number) => {
+    const next = Math.max(0, Math.min(allMovieCuts.length - 1, effectiveCutIndex + delta));
+    setManualCutIndex(next);
+    const target = allMovieCuts[next];
+    if (target) {
+      setSelectedMythDay(target.day);
+      if (movieSyncMode && onPlayPhrase) {
+        onPlayPhrase(target.phrase);
+      }
+    }
   };
 
   return (
@@ -242,7 +285,7 @@ export function PlanView({
         </div>
       </section>
 
-      {/* AAA Cutscene Cinema Memory Theater */}
+      {/* AAA 30-Cut Phrase-by-Phrase Cinema Theater */}
       <section className="myth-theater">
         <div
           style={{
@@ -257,26 +300,18 @@ export function PlanView({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Sparkles size={18} style={{ color: 'var(--kin)' }} />
             <h3 className="section-heading" style={{ margin: 0 }}>
-              神話シネマ記憶シアター（AAAカットシーン演出）
+              大祓詞 30カット・シネマムービー（1句ごとに情景変化）
             </h3>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button
               type="button"
-              className={`btn btn-sm ${movieSyncMode ? 'btn-primary' : 'btn-ai'}`}
-              onClick={() => {
-                if (movieSyncMode && realAudio.isPlaying) {
-                  setMovieSyncMode(false);
-                } else {
-                  handleStartFullCinemaMovie();
-                }
-              }}
+              className={`btn btn-sm ${movieSyncMode && realAudio.isPlaying ? 'btn-primary' : 'btn-ai'}`}
+              onClick={handleStartFullCinemaMovie}
             >
               <Film size={14} />
-              <span>
-                {movieSyncMode ? '音声同期ムービー ON' : '全編シネマムービー再生'}
-              </span>
+              <span>全編シネマムービー再生（30カット連続）</span>
             </button>
 
             <div className="seg-group" aria-label="シアターの日数選択">
@@ -285,10 +320,7 @@ export function PlanView({
                   key={d}
                   type="button"
                   className={`seg-btn ${effectiveTheaterDay === d ? 'active' : ''}`}
-                  onClick={() => {
-                    setMovieSyncMode(false);
-                    setSelectedMythDay(d);
-                  }}
+                  onClick={() => selectDayInTheater(d)}
                 >
                   Day {d}
                 </button>
@@ -300,45 +332,69 @@ export function PlanView({
         <div className="myth-stage">
           <CinematicScene
             day={effectiveTheaterDay}
+            phraseId={isOutroDay7 ? null : currentCut?.phrase.id ?? null}
+            nextPhraseId={nextCut?.phrase.id ?? null}
+            cutIndex={effectiveCutIndex + 1}
+            totalCuts={allMovieCuts.length}
             letterbox
             isPlaying={realAudio.isPlaying}
-            activePhrase={realAudio.hasStarted ? activePhraseInfo : null}
+            activePhrase={
+              !isOutroDay7 && currentCut
+                ? { sectionTitle: currentCut.section.title, phrase: currentCut.phrase }
+                : null
+            }
             rubyMode={rubyMode}
             onOpenFullscreen={() => setIsFullscreenCinema(true)}
           />
         </div>
 
-        <div style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--kin)', marginBottom: 4 }}>
-            Day {effectiveTheaterDay} ・ {mythMeta.motif}
+        {/* Phrase Cut Navigation Strip */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+            marginTop: 10,
+          }}
+        >
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={effectiveCutIndex <= 0}
+              onClick={() => stepManualCut(-1)}
+            >
+              <ChevronLeft size={15} />
+              <span>前の句</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={effectiveCutIndex + 1 >= allMovieCuts.length}
+              onClick={() => stepManualCut(1)}
+            >
+              <span>次の句</span>
+              <ChevronRight size={15} />
+            </button>
+            <span className="pill-badge">
+              カット {effectiveCutIndex + 1} / {allMovieCuts.length}
+            </span>
           </div>
-          <h4 style={{ margin: '0 0 6px', fontFamily: 'var(--font-serif)', fontSize: 17 }}>
-            {mythMeta.sceneTitle}
-          </h4>
-          <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
-            {mythMeta.visualStory}
-          </p>
 
-          <div className="myth-anchor-row">
-            {mythMeta.anchors.map((a) => (
-              <span key={a} className="myth-anchor-chip">
-                {a}
-              </span>
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-            {onPlayDayAudio && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {currentCut && onPlayPhrase && (
               <button
                 type="button"
                 className="btn btn-sm btn-ai"
                 onClick={() => {
                   setMovieSyncMode(true);
-                  onPlayDayAudio(selectedDayPlan.sectionIds);
+                  onPlayPhrase(currentCut.phrase);
                 }}
               >
                 <Volume2 size={14} />
-                <span>この日の範囲を音声で聴く</span>
+                <span>この句を聴く</span>
               </button>
             )}
             <button
@@ -347,8 +403,57 @@ export function PlanView({
               onClick={() => setIsFullscreenCinema(true)}
             >
               <Maximize2 size={14} />
-              <span>シネマ全画面で見る</span>
+              <span>シネマ全画面</span>
             </button>
+          </div>
+        </div>
+
+        {/* Clickable Storyboard Chips for Current Day */}
+        <div className="cine-cut-strip" aria-label="この日のフレーズカット一覧">
+          {dayCutsForStrip.map((item) => {
+            const plain = getPhrasePlainText(item.phrase);
+            const label = plain.length > 13 ? `${plain.slice(0, 13)}…` : plain;
+            const active = item.cutIdx === effectiveCutIndex;
+            return (
+              <button
+                key={item.phrase.id}
+                type="button"
+                className={`cine-cut-chip ${active ? 'active' : ''}`}
+                onClick={() => {
+                  setManualCutIndex(item.cutIdx);
+                  setMovieSyncMode(true);
+                  if (onPlayPhrase) onPlayPhrase(item.phrase);
+                }}
+              >
+                <span>#{item.cutIdx + 1}</span>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--kin)', marginBottom: 4 }}>
+            Day {effectiveTheaterDay} ・ {mythMeta.motif}
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {currentCut ? currentCut.phrase.translation : mythMeta.visualStory}
+          </p>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            {onPlayDayAudio && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setMovieSyncMode(true);
+                  onPlayDayAudio(selectedDayPlan.sectionIds);
+                }}
+              >
+                <Volume2 size={14} />
+                <span>Day {effectiveTheaterDay} の範囲を通し再生</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-sm"
@@ -402,8 +507,7 @@ export function PlanView({
                   className="myth-card-banner"
                   style={{ cursor: 'pointer' }}
                   onClick={() => {
-                    setMovieSyncMode(false);
-                    setSelectedMythDay(plan.day);
+                    selectDayInTheater(plan.day);
                     window.scrollTo({ top: 140, behavior: 'smooth' });
                   }}
                   title="クリックして神話シアターで拡大表示"
@@ -587,19 +691,18 @@ export function PlanView({
               }}
             >
               <div style={{ fontFamily: 'var(--font-serif)', fontSize: 17, fontWeight: 700 }}>
-                {mythMeta.sceneTitle}
+                {currentCut
+                  ? `カット ${effectiveCutIndex + 1}/${allMovieCuts.length} — ${currentCut.section.title}`
+                  : mythMeta.sceneTitle}
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <button
                   type="button"
-                  className={`btn btn-sm ${movieSyncMode ? 'btn-primary' : ''}`}
-                  onClick={() => {
-                    if (movieSyncMode) setMovieSyncMode(false);
-                    else handleStartFullCinemaMovie();
-                  }}
+                  className="btn btn-sm btn-primary"
+                  onClick={handleStartFullCinemaMovie}
                 >
                   <Film size={14} />
-                  <span>{movieSyncMode ? '音声同期 ON' : '全編ムービー開始'}</span>
+                  <span>冒頭から全編再生</span>
                 </button>
                 <button
                   type="button"
@@ -614,9 +717,17 @@ export function PlanView({
 
             <CinematicScene
               day={effectiveTheaterDay}
+              phraseId={isOutroDay7 ? null : currentCut?.phrase.id ?? null}
+              nextPhraseId={nextCut?.phrase.id ?? null}
+              cutIndex={effectiveCutIndex + 1}
+              totalCuts={allMovieCuts.length}
               letterbox
               isPlaying={realAudio.isPlaying}
-              activePhrase={realAudio.hasStarted ? activePhraseInfo : null}
+              activePhrase={
+                !isOutroDay7 && currentCut
+                  ? { sectionTitle: currentCut.section.title, phrase: currentCut.phrase }
+                  : null
+              }
               rubyMode={rubyMode}
             />
 
@@ -650,7 +761,7 @@ export function PlanView({
                 gap: 8,
               }}
             >
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
@@ -675,6 +786,24 @@ export function PlanView({
                   <RotateCw size={14} />
                   <span>+5秒</span>
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={effectiveCutIndex <= 0}
+                  onClick={() => stepManualCut(-1)}
+                >
+                  <ChevronLeft size={14} />
+                  <span>前カット</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={effectiveCutIndex + 1 >= allMovieCuts.length}
+                  onClick={() => stepManualCut(1)}
+                >
+                  <span>次カット</span>
+                  <ChevronRight size={14} />
+                </button>
                 <select
                   className="select-input"
                   value={realAudio.playbackRate}
@@ -695,10 +824,7 @@ export function PlanView({
                     key={d}
                     type="button"
                     className={`seg-btn ${effectiveTheaterDay === d ? 'active' : ''}`}
-                    onClick={() => {
-                      setMovieSyncMode(false);
-                      setSelectedMythDay(d);
-                    }}
+                    onClick={() => selectDayInTheater(d)}
                   >
                     D{d}
                   </button>

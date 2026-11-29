@@ -350,54 +350,71 @@ export function ReadView({
                         background: isCurrent ? 'var(--kin-soft)' : 'var(--bg-elevated)',
                       }}
                     >
-                      <div style={{ marginBottom: showTranslations ? 8 : 0 }}>
-                        <RubyText
-                          tokens={phrase.tokens}
-                          rubyMode={rubyMode}
-                          fontSize={fontSize}
-                        />
-                      </div>
+                      <div className={showMythVisuals ? 'read-phrase-layout' : ''}>
+                        {showMythVisuals && (
+                          <img
+                            src={`./scenes/phrases/${phrase.id}.jpg`}
+                            alt=""
+                            loading="lazy"
+                            className="read-phrase-thumb"
+                            onClick={() => onPlayPhrase(phrase)}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                            title="タップしてこの句の音声を再生"
+                          />
+                        )}
+                        <div style={{ flex: 1 }}>
+                          <div style={{ marginBottom: showTranslations ? 8 : 0 }}>
+                            <RubyText
+                              tokens={phrase.tokens}
+                              rubyMode={rubyMode}
+                              fontSize={fontSize}
+                            />
+                          </div>
 
-                      {showTranslations && (
-                        <div style={{ fontSize: 13.5, color: 'var(--text-muted)', marginBottom: 8 }}>
-                          {phrase.translation}
-                          {phrase.note && (
-                            <span style={{ display: 'block', fontSize: 12, marginTop: 3 }}>
-                              ※ {phrase.note}
-                            </span>
+                          {showTranslations && (
+                            <div style={{ fontSize: 13.5, color: 'var(--text-muted)', marginBottom: 8 }}>
+                              {phrase.translation}
+                              {phrase.note && (
+                                <span style={{ display: 'block', fontSize: 12, marginTop: 3 }}>
+                                  ※ {phrase.note}
+                                </span>
+                              )}
+                            </div>
                           )}
-                        </div>
-                      )}
 
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => onPlayPhrase(phrase)}
-                        >
-                          <Volume2 size={14} />
-                          <span>聞く</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          style={{
-                            color: isWeak ? 'var(--shu)' : undefined,
-                            borderColor: isWeak ? 'var(--shu)' : undefined,
-                          }}
-                          onClick={() => onToggleWeak(phrase.id)}
-                        >
-                          {isWeak ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
-                          <span>{isWeak ? '苦手登録中' : '苦手マーク'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => onEditPhrase(phrase)}
-                        >
-                          <Edit3 size={14} />
-                          <span>ルビ・本文編集</span>
-                        </button>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => onPlayPhrase(phrase)}
+                            >
+                              <Volume2 size={14} />
+                              <span>聞く</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{
+                                color: isWeak ? 'var(--shu)' : undefined,
+                                borderColor: isWeak ? 'var(--shu)' : undefined,
+                              }}
+                              onClick={() => onToggleWeak(phrase.id)}
+                            >
+                              {isWeak ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                              <span>{isWeak ? '苦手登録中' : '苦手マーク'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => onEditPhrase(phrase)}
+                            >
+                              <Edit3 size={14} />
+                              <span>ルビ・本文編集</span>
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   );

@@ -1133,8 +1133,11 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  will-change: transform;
-  animation: cineFadeIn 0.7s ease-out;
+  will-change: transform, opacity;
+}
+
+.cine-crossfade-in {
+  animation: cineFadeIn 0.85s ease-in-out;
 }
 
 @keyframes cineFadeIn {
@@ -1350,4 +1353,63 @@ button {
   .cine-img {
     animation: none !important;
   }
+}
+
+.cine-cut-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 2px;
+  margin-top: 10px;
+}
+
+.cine-cut-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.cine-cut-chip.active {
+  border-color: var(--shu);
+  background: var(--shu-soft);
+  color: var(--shu);
+}
+
+.read-phrase-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .read-phrase-layout {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 14px;
+  }
+}
+
+.read-phrase-thumb {
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--kin) 45%, var(--border));
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease;
+}
+
+.read-phrase-thumb:hover {
+  transform: scale(1.02);
 }

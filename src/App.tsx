@@ -154,6 +154,7 @@ export function App() {
                 handlePlayAllVisiblePreferReal(target);
               }
             }}
+            onPlayPhrase={handlePlayPhrasePreferReal}
           />
         )}
 
